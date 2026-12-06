@@ -23,7 +23,7 @@
 
 MCP 通过原生 CLI 以设备 ID 建立会话，服务端需支持临时 `cli` 身份。面板中保存的授权用于管理 Agent 对该设备的访问。若被控端开启了 **仅允许可信设备控制**，当前 MCP 缺少所需的设备配对能力，此时请使用已与被控端配对的桌面或移动客户端。见 [可信设备与配对](../../docs/CONNECTIONS.md#trusted-devices)。
 
-目前侧栏已在 macOS 的 Codex 和 DSH 0.2.2-rc.1 验证；Harness 网页版不支持此侧栏。其他平台的画面、输入和系统权限表现请以实际环境为准。
+当前 MCP 还提供 `crossdesk_shell`，用于在已授权控制的 Linux 远端执行一次有界命令；它不是交互式 PTY，命令、超时、工作目录和输出大小均受限。Windows 和 macOS 暂不支持该工具，会返回 `SHELL_UNSUPPORTED`。侧栏已在 macOS 的 Codex 和 DSH 0.2.2-rc.1 验证；Harness 网页版不支持此侧栏。其他平台的画面、输入和系统权限表现请以实际环境为准。
 
 <a id="install-package"></a>
 

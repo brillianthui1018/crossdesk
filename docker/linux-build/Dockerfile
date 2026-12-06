@@ -39,7 +39,7 @@ RUN apt-get update \
         ca-certificates \
         ccache \
         curl \
-        dbus \
+        dbus dbus-x11 \
         dpkg-dev \
         file \
         flex \
@@ -77,7 +77,7 @@ RUN apt-get update \
         libxft-dev \
         libxi-dev \
         libxinerama-dev \
-        libxkbcommon-dev \
+        libxkbcommon-dev libxkbcommon-x11-0 \
         libxrandr-dev \
         libxrender-dev \
         libxtst-dev \

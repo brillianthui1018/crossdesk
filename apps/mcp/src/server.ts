@@ -149,7 +149,7 @@ export function createServer(
       annotations: {
         readOnlyHint: !!d.readOnly,
         destructiveHint: ["crossdesk_action", "crossdesk_unlock", "crossdesk_clipboard_set",
-          "crossdesk_files_transfer", "crossdesk_files_cancel", "crossdesk_system_command", "crossdesk_drag_across"].includes(d.name),
+          "crossdesk_files_transfer", "crossdesk_files_cancel", "crossdesk_system_command", "crossdesk_shell", "crossdesk_drag_across"].includes(d.name),
         openWorldHint: true,
       },
       ...(d.ui || d.app
@@ -428,6 +428,14 @@ export function createServer(
   add("crossdesk_files_cancel", z.strictObject({ session_id: id, operation_id: id }),
     "Cancel a transfer and remove its unfinished staging files. Completed files remain available.",
     async (p, ctx) => output(await sessions.files({ ...p, operation: "cancel" }, ctx.mcpReq.signal)));
+  add("crossdesk_shell", z.strictObject({ session_id: id, operation_id: id,
+    command: z.string().min(1).max(8192).refine((value) => !value.includes("\0") && !/[\r\n]/.test(value)),
+    cwd: z.string().max(4096).default("").refine((value) => !value.includes("\0") && !/[\r\n]/.test(value)),
+    timeout_ms: z.int().min(100).max(30000).default(10000),
+    max_output: z.int().min(1).max(1048576).default(65536),
+  }),
+    "Execute one bounded command on the authorized remote host. Requires the connection to be authorized for Agent operation. Linux hosts currently support one-shot shell execution; interactive PTY sessions and Windows/macOS hosts are not included yet. Never place passwords or secrets in command arguments. Output is capped and may be truncated; verify exit_code and timed_out.",
+    async (p, ctx) => output(await sessions.shell(p, ctx.mcpReq.signal)));
   add("crossdesk_system_status", z.strictObject({ session_id: id }),
     "Query the remote operating system's lock state and available secure-desktop service. unknown means the platform could not determine the state.",
     async (p, ctx) => output(await sessions.system({ ...p, command: "status" }, ctx.mcpReq.signal)),
@@ -543,7 +551,7 @@ export function createServer(
           annotations: {
             readOnlyHint: !!d.readOnly,
             destructiveHint: ["crossdesk_action", "crossdesk_unlock", "crossdesk_clipboard_set",
-              "crossdesk_files_transfer", "crossdesk_files_cancel", "crossdesk_system_command", "crossdesk_drag_across"].includes(d.name),
+              "crossdesk_files_transfer", "crossdesk_files_cancel", "crossdesk_system_command", "crossdesk_shell", "crossdesk_drag_across"].includes(d.name),
             openWorldHint: true,
           },
           ...((d.ui || d.app) && apps(ctx)

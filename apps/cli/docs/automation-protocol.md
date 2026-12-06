@@ -40,6 +40,7 @@ The output queue is bounded to 64 messages and 8 MiB; a blocked output pipe term
 | `control` | `enabled` boolean; cannot override observe-only permission or human pause |
 | `viewer_control` | `operation: "pause" | "resume" | "disconnect"`; restricted to trusted UI by the MCP adapter |
 | `terminal_frame` | `columns` (1–160), `rows` (1–60), `colors` (8/24/256), `cell_aspect` (0.2–2); private terminal viewer only |
+| `shell` | `operation_id`, `command`, optional `cwd`, `timeout_ms` (100–30000), `max_output` (1–1048576); bounded non-interactive command execution, requires control authorization and a Linux host |
 | `display` | `index` (0–63) |
 | `cancel` | `request_id`; cancels queued/in-flight captures or input sequences |
 | `disconnect`, `exit` | none; `exit` also ends the process |
@@ -129,6 +130,8 @@ Each sub-action finishes its bounded receipt wait before the next starts; errors
 New actions require a current frame no older than two seconds as well as a valid observation. Cached operation lookups remain available with a stalled feed or paused control. Failed key/button releases remain tracked for subsequent cleanup, including after control is disabled; a successful local send still does not prove remote execution. Invalid display indices leave existing observations and input sequences intact.
 
 Results use `status: submitted | in_progress | failed_before_submit | outcome_unknown`, with `operation_id`, `retryable`, `side_effect_possible` and, for completed actions, `generation`/`after_frame_id`. The same operation ID and arguments retrieve the cached result; different arguments conflict. Retention is bounded to 128 entries, with entries older than five minutes eligible for removal on a new action. Never retry an uncertain effect with a new ID. `submitted` does not claim remote execution.
+
+The `shell` method is intentionally one-shot rather than an interactive PTY. The Linux host validates the command, working directory, timeout and output cap, runs it through a bounded `sh -lc` process, and returns combined output plus exit status. It is available only after the MCP session was authorized for control; observe-only sessions are rejected. Commands and output are not persisted by the host. Windows and macOS currently report `SHELL_UNSUPPORTED`; a future PTY implementation must add separate open/write/read/resize/signal/close methods.
 
 The native process trusts its parent. The parent must authenticate panel-only `viewer_control` calls and protect descriptor 3; this private pipe does not isolate arbitrary programs running as the same OS user.
 

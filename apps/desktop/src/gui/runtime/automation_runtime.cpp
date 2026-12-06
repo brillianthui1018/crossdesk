@@ -27,6 +27,9 @@ void GuiRuntime::HandleAutomation(const std::string& remote_id,
       capabilities["system"] = true;
       capabilities["desktop"] = true;
 #endif
+#if defined(__linux__) && !defined(__OHOS__)
+      capabilities["shell"] = true;
+#endif
       reply(true, std::move(capabilities));
     } else if (method == "input") {
       RemoteAction action{};
@@ -61,6 +64,26 @@ void GuiRuntime::HandleAutomation(const std::string& remote_id,
         }
       });
 #endif
+    } else if (method == "shell") {
+      const auto arguments = request.at("arguments");
+      if (!arguments.is_object()) { reply(false, "INVALID_ARGUMENT"); return; }
+      std::lock_guard lock(automation_mutex_);
+      if (automation_closing_ || automation_tasks_.size() >= 32) { reply(false, "BUSY"); return; }
+      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(35);
+      automation_tasks_.push_back([this, source, remote_id, arguments, reply, deadline] {
+        if (std::chrono::steady_clock::now() > deadline) { reply(false, "REQUEST_EXPIRED"); return; }
+        if (ControllerEvents(remote_id) != source || !IsAuthorizedController(remote_id)) return;
+        try {
+          const auto command = arguments.value("command", std::string{});
+          const auto cwd = arguments.value("cwd", std::string{});
+          const int timeout = arguments.value("timeout_ms", 10000);
+          const size_t max_output = arguments.value("max_output", 65536);
+          reply(true, DesktopShell(command, cwd, timeout, max_output));
+        } catch (const std::exception& error) {
+          const std::string code = error.what();
+          reply(false, !code.empty() && code.size() <= 64 && code.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ_") == std::string::npos ? code : "SHELL_FAILED");
+        }
+      });
     } else if (method == "system") {
       const auto operation = request.at("arguments").at("operation").get<std::string>();
       if (operation != "status" && operation != "lock" && operation != "send_sas") {

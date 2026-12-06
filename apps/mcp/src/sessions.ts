@@ -902,6 +902,16 @@ export class Sessions {
     } while (Date.now() <= deadline);
     return { matched: false, wait_timed_out: true, search_incomplete: incomplete };
   }
+  async shell(p: Data, signal?: AbortSignal): Promise<Data> {
+    const { session_id, ...args } = p;
+    const s = this.session(session_id);
+    if (!s.desiredControl) throw new Failure("CONTROL_DENIED");
+    if (s.unlock && this.unlockPending(s.unlock)) throw new Failure("UNLOCK_PENDING");
+    if (s.status.capabilities?.shell !== true) throw new Failure("SHELL_UNSUPPORTED");
+    const request = { ...args };
+    if (request.cwd === "") delete request.cwd;
+    return s.native.request("shell", request, (args.timeout_ms ?? 10000) + 5000, signal);
+  }
   async system(p: Data, signal?: AbortSignal): Promise<Data> {
     const { session_id, ...args } = p;
     const s = this.session(session_id);

@@ -2,9 +2,55 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <cstdio>
+#include <array>
+#include <chrono>
+#if defined(__linux__)
+#include <sys/wait.h>
+#endif
 
 namespace crossdesk {
 using nlohmann::json;
+namespace {
+std::string ShellQuote(const std::string& value) {
+  std::string out = "'";
+  for (char c : value) out += c == '\'' ? "'\\''" : std::string(1, c);
+  return out + "'";
+}
+}
+json DesktopShell(const std::string& command, const std::string& cwd,
+                  int timeout_ms, size_t max_output) {
+#if defined(__linux__)
+  if (command.empty() || command.size() > 8192 || command.find('\0') != std::string::npos ||
+      command.find('\n') != std::string::npos || command.find('\r') != std::string::npos)
+    throw std::invalid_argument("INVALID_ARGUMENT");
+  if (cwd.size() > 4096 || cwd.find('\0') != std::string::npos ||
+      cwd.find('\n') != std::string::npos || cwd.find('\r') != std::string::npos)
+    throw std::invalid_argument("INVALID_ARGUMENT");
+  if (timeout_ms < 100 || timeout_ms > 30000 || max_output < 1 || max_output > 1048576)
+    throw std::invalid_argument("INVALID_ARGUMENT");
+  const auto seconds = std::max(1, (timeout_ms + 999) / 1000);
+  std::string script = cwd.empty() ? std::string{} : "cd " + ShellQuote(cwd) + " && ";
+  script += command;
+  const auto wrapped = "timeout --signal=KILL " + std::to_string(seconds) + "s sh -lc " + ShellQuote(script) + " 2>&1";
+  FILE* pipe = popen(wrapped.c_str(), "r");
+  if (!pipe) throw std::runtime_error("SHELL_START_FAILED");
+  std::array<char, 4096> buffer{};
+  std::string output;
+  while (output.size() < max_output && fgets(buffer.data(), static_cast<int>(buffer.size()), pipe)) {
+    const auto n = std::min(max_output - output.size(), std::char_traits<char>::length(buffer.data()));
+    output.append(buffer.data(), n);
+  }
+  const bool truncated = output.size() >= max_output;
+  const int status = pclose(pipe);
+  const int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+  const bool timed_out = code == 124 || code == 137;
+  return {{"output", output}, {"exit_code", code}, {"timed_out", timed_out}, {"truncated", truncated}};
+#else
+  (void)command; (void)cwd; (void)timeout_ms; (void)max_output;
+  throw std::runtime_error("SHELL_UNSUPPORTED");
+#endif
+}
 std::string DesktopText(std::string text, size_t limit) {
   if (text.size() > limit) {
     while (limit && (static_cast<unsigned char>(text[limit]) & 0xc0) == 0x80) --limit;

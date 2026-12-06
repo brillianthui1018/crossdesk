@@ -33,6 +33,12 @@ DesktopSnapshot DesktopTree(int pid, int limit, int depth);
 nlohmann::json DesktopLaunch(const std::string& application);
 nlohmann::json DesktopOpenUrl(const std::string& url);
 std::string DesktopText(std::string text, size_t limit = 256);
+// Execute one bounded, explicitly authorized command on the remote host.
+// Interactive PTY support remains a separate protocol extension.
+nlohmann::json DesktopShell(const std::string& command,
+                            const std::string& cwd,
+                            int timeout_ms,
+                            size_t max_output);
 class DesktopAutomation {
  public:
   nlohmann::json Execute(const std::string& owner, const nlohmann::json& request);

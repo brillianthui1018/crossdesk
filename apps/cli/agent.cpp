@@ -939,6 +939,20 @@ private:
         arguments.erase("id"); arguments.erase("method"); arguments.erase("operation_id");
         TrackRemote(j, id, session_.RequestRemote("desktop", arguments), write, operation);
         return false;
+      } else if (method == "shell") {
+        Fields(j, {"id", "method", "operation_id", "command", "cwd", "timeout_ms", "max_output"});
+        if (!allowed_ || paused_ || !session_.ControlEnabled()) throw std::invalid_argument("CONTROL_DENIED");
+        if (session_.Status()["capabilities"].value("shell", json{}) != true) throw std::invalid_argument("SHELL_UNSUPPORTED");
+        const auto operation = String(j, "operation_id");
+        if (PreviousRemote(j, id, operation)) return false;
+        const auto command = String(j, "command", 8192);
+        if (command.find_first_of("\r\n") != std::string::npos) throw std::invalid_argument("INVALID_ARGUMENT");
+        const auto cwd = j.contains("cwd") ? String(j, "cwd", 4096) : std::string{};
+        const int timeout = Number(j, "timeout_ms", 100, 30000, 10000);
+        const int max_output = Number(j, "max_output", 1, 1048576, 65536);
+        if (remote_jobs_.size() >= 16) throw std::invalid_argument("BUSY");
+        TrackRemote(j, id, session_.RequestRemote("shell", {{"command", command}, {"cwd", cwd}, {"timeout_ms", timeout}, {"max_output", max_output}}), true, operation);
+        return false;
       } else if (method == "system") {
         Fields(j, {"id", "method", "command", "operation_id"});
         const auto command = String(j, "command", 16);
