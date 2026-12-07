@@ -252,9 +252,12 @@ void SpeakerCapturerLinux::Run() {
   }
   startup_wake_.notify_one();
   if (!ready && !stop_flag_) {
+    const int pa_err = context_ ? pa_context_errno(context_) : PA_ERR_BADSTATE;
     LOG_ERROR(
         "PulseAudio capture startup failed or timed out: {}",
-        context_ ? pa_strerror(pa_context_errno(context_)) : "no context");
+        !context_ ? "no context"
+                  : (pa_err == PA_OK ? "timed out waiting for stream ready"
+                                     : pa_strerror(pa_err)));
   }
   while (running_ && !stop_flag_ && !routing_failed_) {
     if (pa_mainloop_iterate(mainloop_, 0, nullptr) < 0 ||
